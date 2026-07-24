@@ -6,15 +6,7 @@ edicion: "Ciclo / Semestre / Edición"
 imparte: "Nombre del docente"
 grupos: ["Grupo único"]
 
-intro: |
-  Este taller propone un recorrido práctico por el hacer, el pensar y el decidir.
-  No parte de una técnica ni de un medio fijo, sino de una pregunta abierta que cada participante
-  transforma en proyecto. A lo largo de las sesiones se transita por fases de apertura,
-  enfoque, prototipado y cierre: un ciclo que se repite dos veces con distinta profundidad.
-
-  El método combina momentos de ideación rápida, revisión crítica y construcción tangible.
-  Se prioriza el proceso sobre el producto, y la iteración sobre la primera idea.
-  Cada entrega es un hito que no certifica un resultado, sino una postura frente al problema.
+intro: "Un recorrido práctico por el hacer, el pensar y el decidir: no parte de una técnica fija sino de una pregunta abierta que cada participante transforma en proyecto. Se prioriza el proceso sobre el producto y la iteración sobre la primera idea, en un ciclo que se repite dos veces con distinta profundidad."
 
 caption: "La exploración ensancha el trazo; la decisión lo cierra. Las entregas marcan los momentos donde el camino se vuelve firme."
 
@@ -31,7 +23,7 @@ estructura:
     - {nombre: "Segunda parte",  sesiones: [9, 16], nota: "Profundización, ajuste y culminación."}
   entregas:
     - {sesion: 8,  etiqueta: "Entrega intermedia"}
-    - {sesion: 16, etiqueta: "Entrega finalll"}
+    - {sesion: 16, etiqueta: "Entrega final"}
 
 sesiones:
   - {n: 1,  titulo: "Arranque y encuadre",        tool: "Presentación",          desc: "Presentación del curso, del método y de los participantes. Acuerdos iniciales."}

@@ -276,6 +276,13 @@ function buildRibbon(sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
   const VB_W = 1200, PAD_X = 56, TOP = 50, BOT = 66;
   const step = N > 1 ? (VB_W - 2 * PAD_X) / (N - 1) : 0;
   const xi = i => PAD_X + i * step;
+  // Mantiene la caja de una etiqueta (mono, text-anchor middle) dentro del
+  // viewBox: si no, el <svg> recorta las letras del borde (p. ej. la "L" de
+  // "ENTREGA FINAL" en la última sesión).
+  const clampLabelX = (x, text, fontPx, lsEm) => {
+    const half = String(text).length * fontPx * (0.6 + lsEm) / 2, m = 6;
+    return Math.max(m + half, Math.min(x, VB_W - m - half));
+  };
 
   // diamantes: dos por iteración, alto = medio-ancho => cuadrado perfecto
   const diamonds = [];
@@ -317,13 +324,14 @@ function buildRibbon(sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
 
     if (isToday && !isDeliver) {
       svg.appendChild(svgEl("line", { class: "today-stem", x1: xi(i), y1: LABEL_Y + 6, x2: xi(i), y2: CY }));
-      const lab = svgEl("text", { class: "today-label", x: xi(i), y: LABEL_Y }); lab.textContent = "HOY";
+      const lab = svgEl("text", { class: "today-label", x: clampLabelX(xi(i), "HOY", 12, 0.16), y: LABEL_Y }); lab.textContent = "HOY";
       svg.appendChild(lab);
     }
     if (isDeliver) {
       svg.appendChild(svgEl("line", { class: "deliver-stem", x1: xi(i), y1: LABEL_Y + 6, x2: xi(i), y2: CY }));
-      const lab = svgEl("text", { class: "deliver-label", x: xi(i), y: LABEL_Y });
-      lab.textContent = String(entregaDe[s.n]).toUpperCase();
+      const etiqueta = String(entregaDe[s.n]).toUpperCase();
+      const lab = svgEl("text", { class: "deliver-label", x: clampLabelX(xi(i), etiqueta, 13, 0.18), y: LABEL_Y });
+      lab.textContent = etiqueta;
       svg.appendChild(lab);
       g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(i), cy: CY, r: 9 }));
     } else {
