@@ -5,7 +5,6 @@
   --ink-2: #565660;
   --line: #C7C4B8;
   --signal: #2A24D6;
-  --signal-tint: rgba(42, 36, 214, 0.08);
 
   --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -89,25 +88,26 @@ body {
   transform: rotate(45deg);
 }
 
-/* ---------- map / ribbon ---------- */
-.map {
-  max-width: var(--maxw);
-  margin: 0 auto;
-  padding: clamp(1rem, 3vw, 2.5rem) var(--pad) clamp(2rem, 6vw, 4rem);
-}
-.map-scroll { overflow-x: auto; overflow-y: hidden; }
-#ribbon { display: block; width: 100%; min-width: 720px; height: auto; }
+/* ---------- cintas / diamantes ---------- */
+.defs-only { position: absolute; width: 0; height: 0; }
+.map-scroll { overflow-x: auto; overflow-y: hidden; margin-bottom: clamp(1.6rem, 4vw, 2.5rem); }
+/* a tamaño natural (max-width = viewBox) todas las cintas comparten alto;
+   se centran sobre las tarjetas y sólo se encogen al angostarse la pantalla */
+.ribbon { display: block; width: 100%; height: auto; margin: 0 auto; }
 .map-caption {
   font-family: var(--mono);
   font-size: 0.82rem;
   color: var(--ink-2);
   max-width: 62ch;
-  margin: 1.4rem auto 0;
+  margin: 0 auto clamp(2rem, 5vw, 3.5rem);
   text-align: center;
   line-height: 1.5;
 }
 
-.diamond { fill: var(--signal-tint); stroke: var(--ink); stroke-width: 1.25; stroke-linejoin: miter; }
+.diamond { fill: url(#ribbon-fill); stroke: var(--ink); stroke-width: 1.25; stroke-linejoin: miter; }
+/* la cinta se "solidifica" al decidir: apertura casi vacía → cierre denso */
+.grad-open  { stop-color: var(--signal); stop-opacity: 0.05; }
+.grad-close { stop-color: var(--signal); stop-opacity: 0.24; }
 .spine { stroke: var(--line); stroke-width: 1; }
 .node { fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; transition: fill 0.15s ease; }
 .node-num { font-family: var(--mono); font-size: 15px; fill: var(--ink-2); text-anchor: middle; }
@@ -121,6 +121,7 @@ body {
 
 /* receso / corte de eje */
 .break-mask { fill: var(--paper); }
+.break-cap { stroke: var(--ink); stroke-width: 1.25; }
 .break-slash { stroke: var(--ink-2); stroke-width: 1.5; }
 .break-eyebrow {
   font-family: var(--mono); font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
@@ -159,7 +160,7 @@ body {
 @keyframes bloom { to { opacity: 1; transform: scaleY(1); } }
 
 /* ---------- sessions ---------- */
-#sessions { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--pad); }
+#iterations { max-width: var(--maxw); margin: 0 auto; padding: clamp(0.5rem, 2vw, 1.5rem) var(--pad) 0; }
 .iteration { margin: 0 0 clamp(3rem, 7vw, 5rem); }
 .iteration-head {
   display: flex;
@@ -185,12 +186,17 @@ body {
 }
 .iteration-name p { margin: 0.2rem 0 0; font-size: 0.9rem; color: var(--ink-2); }
 
+/* Sesiones apiladas en una sola columna (desktop y mobile): cada tarjeta crece
+   con su propio contenido —sin acoplar alturas por fila— y el texto conserva
+   una medida legible. Se centra como columna de lectura bajo la cinta. */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: 1fr;
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
+  max-width: 44rem;
+  margin: 0 auto;
 }
 .card {
   background: var(--paper);
@@ -299,6 +305,5 @@ body {
 .load-error .fine { color: var(--ink-2); font-size: 0.9rem; }
 
 /* ---------- responsive ---------- */
-@media (max-width: 640px) { .cards { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }

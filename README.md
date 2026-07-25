@@ -22,7 +22,7 @@ Así, mejorar el motor mejora todos los cursos a la vez.
 ## Crear un curso nuevo
 
 1. Crea un repo nuevo para el curso (p. ej. `codigo-creativo-2027`).
-2. Copia dentro los dos archivos de `ejemplo/`: `index.html` y `curso.md`.
+2. Copia dentro los dos archivos de `docs/`: `index.html` y `curso.md`.
 3. En `index.html`, apunta el motor al Pages de **este** repo, fijando la
    versión (para no romperte si el motor cambia en el futuro):
 
@@ -48,7 +48,7 @@ los grupos se listan como nota.
 
 Todo el contenido va en el frontmatter (`--- … ---`). Ver
 [`plantilla.md`](plantilla.md) para la lista completa de campos y
-[`ejemplo/curso.md`](ejemplo/curso.md) para un curso lleno de verdad.
+[`docs/curso.md`](docs/curso.md) para un curso lleno de verdad.
 
 Lo esencial:
 
@@ -70,7 +70,7 @@ subirlos.
 
 ```bash
 python3 -m http.server 8000
-# abre http://localhost:8000/ejemplo/
+# abre http://localhost:8000/docs/
 ```
 
 Es un sitio estático: no hay build. El motor lee el `.md` en el navegador.

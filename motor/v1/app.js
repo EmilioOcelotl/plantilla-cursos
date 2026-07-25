@@ -234,8 +234,7 @@ function render(cfg) {
 
   app.appendChild(h("div", { class: "grain", "aria-hidden": "true" }));
   app.appendChild(masthead(cfg, sessions.length));
-  app.appendChild(mapSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks));
-  app.appendChild(sessionsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks));
+  app.appendChild(iterationsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks));
   app.appendChild(colophon(cfg, entregas, dates));
 
   link();
@@ -259,100 +258,117 @@ function masthead(cfg, n) {
   return el;
 }
 
-/* ---------- cinta / doble diamante ---------- */
+/* ---------- cintas / diamantes ---------- */
 
-function mapSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
-  const sec = h("section", { class: "map", "aria-label": "Mapa del curso" });
-  const scroll = h("div", { class: "map-scroll" });
-  scroll.appendChild(buildRibbon(sessions, iteraciones, entregaDe, dates, tIdx, breaks));
-  sec.appendChild(scroll);
-  const cap = cfg.caption || "El trazo se ensancha al explorar y se cierra al decidir. Las entregas caen donde el tramo se afina del todo.";
-  sec.appendChild(h("p", { class: "map-caption" }, esc(cap)));
-  return sec;
+// Gradiente compartido por todas las cintas: claro en la apertura → denso en
+// el cierre. Con objectBoundingBox cada cinta se oscurece hacia su propio
+// borde derecho (su entrega). Se define una sola vez para no duplicar ids.
+function gradientDefs() {
+  const svg = svgEl("svg", { class: "defs-only", width: "0", height: "0", "aria-hidden": "true" });
+  const defs = svgEl("defs", {});
+  const grad = svgEl("linearGradient", { id: "ribbon-fill", x1: "0", y1: "0", x2: "1", y2: "0" });
+  grad.appendChild(svgEl("stop", { class: "grad-open", offset: "0" }));
+  grad.appendChild(svgEl("stop", { class: "grad-close", offset: "1" }));
+  defs.appendChild(grad);
+  svg.appendChild(defs);
+  return svg;
 }
 
-function buildRibbon(sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
-  const N = sessions.length;
-  const VB_W = 1200, PAD_X = 56, TOP = 50, BOT = 66;
-  const step = N > 1 ? (VB_W - 2 * PAD_X) / (N - 1) : 0;
-  const xi = i => PAD_X + i * step;
-  // Mantiene la caja de una etiqueta (mono, text-anchor middle) dentro del
-  // viewBox: si no, el <svg> recorta las letras del borde (p. ej. la "L" de
-  // "ENTREGA FINAL" en la última sesión).
+// Una cinta por iteración, en su propio sistema de coordenadas local. Abre en
+// punto (exploración), converge a una CINTURA a media iteración —no a cero— y
+// CIERRA en punto sobre la entrega: el único pellizco total es la decisión. El
+// relleno se densifica hacia el cierre (gradiente compartido, ver CSS). El
+// viewBox crece con el número de sesiones para que la letra conserve su tamaño
+// en cualquier iteración; el min/max-width del render sigue esa proporción, de
+// modo que a tamaño natural todas las cintas tienen el mismo alto.
+function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP) {
+  const n = local.length;
+  const PAD_X = 56, TOP = 46, WAIST = 0.35, SEAM = 16;
+  const VB_W = 2 * PAD_X + Math.max(1, n - 1) * STEP;
+  const xi = k => PAD_X + k * STEP;                 // k = índice local (0..n-1)
+  // Mantiene la caja de una etiqueta (mono, anchor middle) dentro del viewBox.
   const clampLabelX = (x, text, fontPx, lsEm) => {
     const half = String(text).length * fontPx * (0.6 + lsEm) / 2, m = 6;
     return Math.max(m + half, Math.min(x, VB_W - m - half));
   };
+  const w = H * WAIST, CY = TOP + H;
+  const NUM_Y = CY + H + 24, DATE_Y = NUM_Y + 17, LABEL_Y = 20, VB_H = DATE_Y + 14;
 
-  // diamantes: dos por iteración, alto = medio-ancho => cuadrado perfecto
-  const diamonds = [];
-  iteraciones.forEach(it => {
-    const [s0, s1] = it.sesiones;
-    const L = s0 - 1, R = s1 - 1, mid = (L + R) / 2;
-    diamonds.push([L, mid], [mid, R]);
-  });
-  let maxH = 40;
-  diamonds.forEach(([L, R]) => { maxH = Math.max(maxH, (xi(R) - xi(L)) / 2); });
-  maxH = Math.min(maxH, 150);
-  const CY = TOP + maxH;
-  const VB_H = CY + maxH + BOT;
-  const NUM_Y = CY + maxH + 26;
-  const DATE_Y = NUM_Y + 17;
-  const LABEL_Y = 22;
-
-  const svg = svgEl("svg", { id: "ribbon", viewBox: `0 0 ${VB_W} ${VB_H}`, role: "img",
-    "aria-label": "Diagrama de las sesiones: el trazo se ensancha al explorar y se cierra en cada entrega." });
+  const svg = svgEl("svg", { class: "ribbon", viewBox: `0 0 ${VB_W} ${VB_H}`, role: "img",
+    "aria-label": "Diagrama de la iteración: el trazo se ensancha al explorar y se cierra sobre la entrega." });
+  svg.style.minWidth = Math.round(VB_W * 0.47) + "px";
+  svg.style.maxWidth = VB_W + "px";                 // a tamaño natural: alto uniforme entre cintas
 
   svg.appendChild(svgEl("line", { class: "spine", x1: PAD_X - 24, y1: CY, x2: VB_W - PAD_X + 24, y2: CY }));
 
-  let d = 0;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  diamonds.forEach(([L, R]) => {
-    const xL = xi(L), xR = xi(R), xP = (xL + xR) / 2, H = Math.min((xR - xL) / 2, maxH);
-    const path = `M ${xL} ${CY} L ${xP} ${CY - H} L ${xR} ${CY} L ${xP} ${CY + H} Z`;
+  // cinta: punto → bulto → cintura → bulto → punto (arriba), y el espejo abajo
+  const xL = xi(0), xR = xi(n - 1), xM = (xL + xR) / 2;
+  const xP1 = (xL + xM) / 2, xP2 = (xM + xR) / 2;
+  if (n >= 2) {
+    const path =
+      `M ${xL} ${CY} L ${xP1} ${CY - H} L ${xM} ${CY - w} L ${xP2} ${CY - H} ` +
+      `L ${xR} ${CY} L ${xP2} ${CY + H} L ${xM} ${CY + w} L ${xP1} ${CY + H} Z`;
     const dia = svgEl("path", { class: "diamond", d: path });
-    if (!reduce) { dia.classList.add("animate"); dia.style.setProperty("--delay", (d * 0.16) + "s"); }
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) dia.classList.add("animate");
     svg.appendChild(dia);
-    d++;
-  });
+  }
 
-  sessions.forEach((s, i) => {
+  // media altura del relleno en un x dado (0 = espina desnuda)
+  const fillHalfAt = x => {
+    if (n < 2 || x < xL || x > xR) return 0;
+    const pts = [[xL, 0], [xP1, H], [xM, w], [xP2, H], [xR, 0]];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ah] = pts[i], [bx2, bh] = pts[i + 1];
+      if (x >= ax && x <= bx2) return ah + (bh - ah) * (x - ax) / (bx2 - ax);
+    }
+    return 0;
+  };
+
+  local.forEach((s, k) => {
+    const gi = idxByN[s.n];                          // índice global (fechas y hoy)
     const isDeliver = entregaDe[s.n] != null;
-    const isToday = i === tIdx;
+    const isToday = gi === tIdx;
     const g = svgEl("g", { class: "session-node" + (isToday ? " is-today" : ""), "data-n": s.n, tabindex: "0",
-      role: "button", "aria-label": `Sesión ${s.n}: ${s.titulo || ""}${dates[i] ? " — " + FMT_LONG.format(dates[i]) : ""}` });
+      role: "button", "aria-label": `Sesión ${s.n}: ${s.titulo || ""}${dates[gi] ? " — " + FMT_LONG.format(dates[gi]) : ""}` });
 
     if (isToday && !isDeliver) {
-      svg.appendChild(svgEl("line", { class: "today-stem", x1: xi(i), y1: LABEL_Y + 6, x2: xi(i), y2: CY }));
-      const lab = svgEl("text", { class: "today-label", x: clampLabelX(xi(i), "HOY", 12, 0.16), y: LABEL_Y }); lab.textContent = "HOY";
+      svg.appendChild(svgEl("line", { class: "today-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
+      const lab = svgEl("text", { class: "today-label", x: clampLabelX(xi(k), "HOY", 12, 0.16), y: LABEL_Y }); lab.textContent = "HOY";
       svg.appendChild(lab);
     }
     if (isDeliver) {
-      svg.appendChild(svgEl("line", { class: "deliver-stem", x1: xi(i), y1: LABEL_Y + 6, x2: xi(i), y2: CY }));
+      svg.appendChild(svgEl("line", { class: "deliver-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
       const etiqueta = String(entregaDe[s.n]).toUpperCase();
-      const lab = svgEl("text", { class: "deliver-label", x: clampLabelX(xi(i), etiqueta, 13, 0.18), y: LABEL_Y });
+      const lab = svgEl("text", { class: "deliver-label", x: clampLabelX(xi(k), etiqueta, 13, 0.18), y: LABEL_Y });
       lab.textContent = etiqueta;
       svg.appendChild(lab);
-      g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(i), cy: CY, r: 9 }));
+      g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(k), cy: CY, r: 9 }));
     } else {
-      g.appendChild(svgEl("circle", { class: "node", cx: xi(i), cy: CY, r: isToday ? 7 : 6 }));
+      g.appendChild(svgEl("circle", { class: "node", cx: xi(k), cy: CY, r: isToday ? 7 : 6 }));
     }
 
-    const num = svgEl("text", { class: "node-num", x: xi(i), y: NUM_Y });
+    const num = svgEl("text", { class: "node-num", x: xi(k), y: NUM_Y });
     num.textContent = pad2(s.n);
     g.appendChild(num);
-    if (dates[i]) {
-      const dt = svgEl("text", { class: "node-date", x: xi(i), y: DATE_Y });
-      dt.textContent = fmtDate(dates[i]);
+    if (dates[gi]) {
+      const dt = svgEl("text", { class: "node-date", x: xi(k), y: DATE_Y });
+      dt.textContent = fmtDate(dates[gi]);
       g.appendChild(dt);
     }
     svg.appendChild(g);
   });
 
-  // recesos: corte de eje (⁄⁄) sobre la espina + fechas
+  // recesos dentro de la iteración → costura de altura completa (un canal de
+  // papel interrumpe relleno y contorno; los cantos se rematan). Los recesos
+  // entre iteraciones no llegan aquí: los pinta la banda entre bloques.
   (breaks || []).forEach(br => {
-    const bx = (xi(br.gapIndex) + xi(br.gapIndex + 1)) / 2;
-    svg.appendChild(svgEl("rect", { class: "break-mask", x: bx - 7, y: CY - 3, width: 14, height: 6 }));
+    const k = local.findIndex(s => s.n === br.beforeN);
+    if (k < 0 || k + 1 >= n || local[k + 1].n !== br.afterN) return;
+    const bx = (xi(k) + xi(k + 1)) / 2, xa = bx - SEAM / 2, xb = bx + SEAM / 2;
+    const hL = fillHalfAt(xa), hR = fillHalfAt(xb), hM = Math.max(hL, hR, fillHalfAt(bx));
+    svg.appendChild(svgEl("rect", { class: "break-mask", x: xa, y: CY - hM - 3, width: SEAM, height: 2 * hM + 6 }));
+    if (hL > 1) svg.appendChild(svgEl("line", { class: "break-cap", x1: xa, y1: CY - hL, x2: xa, y2: CY + hL }));
+    if (hR > 1) svg.appendChild(svgEl("line", { class: "break-cap", x1: xb, y1: CY - hR, x2: xb, y2: CY + hR }));
     [-3, 3].forEach(off => svg.appendChild(svgEl("line", { class: "break-slash",
       x1: bx + off - 3.5, y1: CY + 8, x2: bx + off + 3.5, y2: CY - 8 })));
     const eb = svgEl("text", { class: "break-eyebrow", x: bx, y: CY + 23 });
@@ -374,25 +390,46 @@ function breakBand(br, inGrid) {
   return el;
 }
 
-function sessionsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
-  const root = h("main", { id: "sessions" });
-  const dateByN = {};
-  sessions.forEach((s, i) => { if (dates[i]) dateByN[s.n] = dates[i]; });
+function iterationsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks) {
+  const root = h("main", { id: "iterations" });
+  root.appendChild(gradientDefs());
+
+  const cap = cfg.caption || "El trazo se ensancha al explorar y se cierra al decidir. Las entregas caen donde el tramo se afina del todo.";
+  root.appendChild(h("p", { class: "map-caption" }, esc(cap)));
+
+  const dateByN = {}, idxByN = {};
+  sessions.forEach((s, i) => { idxByN[s.n] = i; if (dates[i]) dateByN[s.n] = dates[i]; });
 
   const groups = iteraciones.length ? iteraciones : [{ nombre: "Sesiones", sesiones: [1, sessions.length] }];
   const iterOf = n => groups.findIndex(it => n >= it.sesiones[0] && n <= it.sesiones[1]);
 
+  // Alto de cinta compartido → bloques apilados de altura uniforme, sin
+  // importar cuántas sesiones tenga cada iteración. Se acota al lóbulo más
+  // chico para que ningún diamante quede más alto que ancho.
+  const STEP = 76;
+  let H = Infinity;
+  groups.forEach(it => { H = Math.min(H, (it.sesiones[1] - it.sesiones[0]) * STEP / 4); });
+  H = Math.max(60, Math.min(H, 120));
+
   groups.forEach((it, gi) => {
     const [s0, s1] = it.sesiones;
+    const local = sessions.filter(s => s.n >= s0 && s.n <= s1);
     const sec = h("section", { class: "iteration" });
+
     const head = h("div", { class: "iteration-head" });
     head.innerHTML = `<span class="iteration-index">${pad2(gi + 1)}</span>
       <div class="iteration-name"><h2>${iteraciones.length ? "Iteración — " : ""}${esc(it.nombre)}</h2>
       ${it.nota ? `<p>${esc(it.nota)}</p>` : ""}</div>`;
     sec.appendChild(head);
 
+    // mini-cinta de esta iteración
+    const scroll = h("div", { class: "map-scroll" });
+    scroll.appendChild(buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP));
+    sec.appendChild(scroll);
+
+    // tarjetas de esta iteración
     const grid = h("div", { class: "cards" });
-    sessions.filter(s => s.n >= s0 && s.n <= s1).forEach(s => {
+    local.forEach(s => {
       grid.appendChild(makeCard(s, entregaDe[s.n], dateByN[s.n], sessions[tIdx] && sessions[tIdx].n === s.n));
       // receso a media iteración → divisor a lo ancho de la rejilla
       const mid = (breaks || []).find(b => b.beforeN === s.n && iterOf(b.afterN) === gi);
@@ -401,7 +438,7 @@ function sessionsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, bre
     sec.appendChild(grid);
     root.appendChild(sec);
 
-    // receso entre iteraciones → divisor entre secciones
+    // receso entre iteraciones → banda entre bloques
     const seam = (breaks || []).find(b => iterOf(b.beforeN) === gi && iterOf(b.afterN) === gi + 1);
     if (seam) root.appendChild(breakBand(seam, false));
   });
