@@ -11,6 +11,7 @@
 
   --pad: clamp(1.25rem, 5vw, 4rem);
   --maxw: 1120px;
+  --readw: 44rem;   /* medida de la columna de lectura (tarjetas y bandas) */
 }
 
 * { box-sizing: border-box; }
@@ -91,16 +92,17 @@ body {
 /* ---------- cintas / diamantes ---------- */
 .defs-only { position: absolute; width: 0; height: 0; }
 .map-scroll { overflow-x: auto; overflow-y: hidden; margin-bottom: clamp(1.6rem, 4vw, 2.5rem); }
-/* a tamaño natural (max-width = viewBox) todas las cintas comparten alto;
-   se centran sobre las tarjetas y sólo se encogen al angostarse la pantalla */
-.ribbon { display: block; width: 100%; height: auto; margin: 0 auto; }
+/* todas las cintas comparten viewBox (ver app.js), así que a la medida de la
+   columna de lectura comparten alto: abren en el eje izquierdo del masthead,
+   cierran donde cierran las tarjetas y sólo se encogen al angostarse la
+   pantalla */
+.ribbon { display: block; width: 100%; max-width: var(--readw); height: auto; margin: 0; }
 .map-caption {
   font-family: var(--mono);
   font-size: 0.82rem;
   color: var(--ink-2);
   max-width: 62ch;
-  margin: 0 auto clamp(2rem, 5vw, 3.5rem);
-  text-align: center;
+  margin: 0 0 clamp(2rem, 5vw, 3.5rem);
   line-height: 1.5;
 }
 
@@ -142,6 +144,11 @@ body {
 .session-node.is-today .node { stroke: var(--signal); stroke-width: 2.5; }
 .session-node.is-today .node-num { fill: var(--ink); font-weight: 600; }
 .session-node.is-today .node-date { fill: var(--signal); opacity: 1; }
+
+/* etiquetas de los extremos: se anclan al eje de apertura y de cierre en vez de
+   centrarse sobre su nodo, para que la cinta abra y cierre a ras con las tarjetas */
+.ribbon text.at-start { text-anchor: start; }
+.ribbon text.at-end { text-anchor: end; }
 
 .session-node { cursor: pointer; }
 .session-node.is-active .node { fill: var(--signal); stroke: var(--signal); r: 8; }
@@ -188,15 +195,16 @@ body {
 
 /* Sesiones apiladas en una sola columna (desktop y mobile): cada tarjeta crece
    con su propio contenido —sin acoplar alturas por fila— y el texto conserva
-   una medida legible. Se centra como columna de lectura bajo la cinta. */
+   una medida legible. Columna de lectura al eje izquierdo del masthead, como
+   la lede y el caption: un solo eje vertical para toda la página. */
 .cards {
   display: grid;
   grid-template-columns: 1fr;
   gap: 1px;
   background: var(--line);
   border: 1px solid var(--line);
-  max-width: 44rem;
-  margin: 0 auto;
+  max-width: var(--readw);
+  margin: 0;
 }
 .card {
   background: var(--paper);
@@ -252,15 +260,16 @@ body {
 .card.deliverable.is-active { background: #000; }
 .card.deliverable.is-today { box-shadow: inset 0 0 0 2px var(--signal); }
 
-/* divisor de receso entre tarjetas */
+/* divisor de receso entre tarjetas. Comparte medida y sangría con las tarjetas
+   para que la etiqueta caiga sobre el mismo eje que su texto. */
 .break-band {
   font-family: var(--mono);
   font-size: 0.78rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-2);
-  text-align: center;
-  padding: 0.95rem 1rem;
+  max-width: var(--readw);
+  padding: 0.95rem 1.4rem;
   margin: 0 0 clamp(3rem, 7vw, 5rem);
   border-top: 1px dashed var(--ink-2);
   border-bottom: 1px dashed var(--ink-2);

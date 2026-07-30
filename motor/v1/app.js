@@ -281,15 +281,26 @@ function gradientDefs() {
 // viewBox crece con el número de sesiones para que la letra conserve su tamaño
 // en cualquier iteración; el min/max-width del render sigue esa proporción, de
 // modo que a tamaño natural todas las cintas tienen el mismo alto.
-function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP) {
+function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP, VB_W) {
   const n = local.length;
-  const PAD_X = 56, TOP = 46, WAIST = 0.35, SEAM = 16;
-  const VB_W = 2 * PAD_X + Math.max(1, n - 1) * STEP;
-  const xi = k => PAD_X + k * STEP;                 // k = índice local (0..n-1)
-  // Mantiene la caja de una etiqueta (mono, anchor middle) dentro del viewBox.
-  const clampLabelX = (x, text, fontPx, lsEm) => {
+  const TOP = 46, WAIST = 0.35, SEAM = 16;
+  // El viewBox es común a todas las cintas (lo fija la iteración más larga) y el
+  // CSS lo acota a la columna de lectura: la cinta abre en el eje izquierdo del
+  // masthead y cierra donde cierran las tarjetas. La sangría es sólo el radio del
+  // nodo, para que apertura y cierre caigan sobre esos ejes; el paso se estira
+  // para llenar la columna, de modo que toda iteración —corta o larga— cierra en
+  // el mismo lugar.
+  const PAD_X = 10;
+  const STEP_L = (VB_W - 2 * PAD_X) / Math.max(1, n - 1);
+  const xi = k => PAD_X + k * STEP_L;               // k = índice local (0..n-1)
+  // Etiquetas: los extremos se anclan al eje (start/end) para cerrar a ras; las
+  // de en medio van centradas sobre su nodo, con la caja dentro del viewBox.
+  const edgeAnchor = k => k === 0 ? "at-start" : k === n - 1 ? "at-end" : null;
+  const labelX = (k, text, fontPx, lsEm) => {
+    if (k === 0) return 0;
+    if (k === n - 1) return VB_W;
     const half = String(text).length * fontPx * (0.6 + lsEm) / 2, m = 6;
-    return Math.max(m + half, Math.min(x, VB_W - m - half));
+    return Math.max(m + half, Math.min(xi(k), VB_W - m - half));
   };
   const w = H * WAIST, CY = TOP + H;
   const NUM_Y = CY + H + 24, DATE_Y = NUM_Y + 17, LABEL_Y = 20, VB_H = DATE_Y + 14;
@@ -297,9 +308,10 @@ function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP)
   const svg = svgEl("svg", { class: "ribbon", viewBox: `0 0 ${VB_W} ${VB_H}`, role: "img",
     "aria-label": "Diagrama de la iteración: el trazo se ensancha al explorar y se cierra sobre la entrega." });
   svg.style.minWidth = Math.round(VB_W * 0.47) + "px";
-  svg.style.maxWidth = VB_W + "px";                 // a tamaño natural: alto uniforme entre cintas
+  // el ancho máximo lo pone el CSS (--readw): mismo eje derecho que las tarjetas
 
-  svg.appendChild(svgEl("line", { class: "spine", x1: PAD_X - 24, y1: CY, x2: VB_W - PAD_X + 24, y2: CY }));
+  // la espina recorre la columna completa: mismos cantos que las tarjetas
+  svg.appendChild(svgEl("line", { class: "spine", x1: 0, y1: CY, x2: VB_W, y2: CY }));
 
   // cinta: punto → bulto → cintura → bulto → punto (arriba), y el espejo abajo
   const xL = xi(0), xR = xi(n - 1), xM = (xL + xR) / 2;
@@ -331,15 +343,17 @@ function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP)
     const g = svgEl("g", { class: "session-node" + (isToday ? " is-today" : ""), "data-n": s.n, tabindex: "0",
       role: "button", "aria-label": `Sesión ${s.n}: ${s.titulo || ""}${dates[gi] ? " — " + FMT_LONG.format(dates[gi]) : ""}` });
 
+    const anchor = edgeAnchor(k), cls = extra => extra + (anchor ? " " + anchor : "");
+
     if (isToday && !isDeliver) {
       svg.appendChild(svgEl("line", { class: "today-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
-      const lab = svgEl("text", { class: "today-label", x: clampLabelX(xi(k), "HOY", 12, 0.16), y: LABEL_Y }); lab.textContent = "HOY";
+      const lab = svgEl("text", { class: cls("today-label"), x: labelX(k, "HOY", 12, 0.16), y: LABEL_Y }); lab.textContent = "HOY";
       svg.appendChild(lab);
     }
     if (isDeliver) {
       svg.appendChild(svgEl("line", { class: "deliver-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
       const etiqueta = String(entregaDe[s.n]).toUpperCase();
-      const lab = svgEl("text", { class: "deliver-label", x: clampLabelX(xi(k), etiqueta, 13, 0.18), y: LABEL_Y });
+      const lab = svgEl("text", { class: cls("deliver-label"), x: labelX(k, etiqueta, 13, 0.18), y: LABEL_Y });
       lab.textContent = etiqueta;
       svg.appendChild(lab);
       g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(k), cy: CY, r: 9 }));
@@ -347,11 +361,11 @@ function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP)
       g.appendChild(svgEl("circle", { class: "node", cx: xi(k), cy: CY, r: isToday ? 7 : 6 }));
     }
 
-    const num = svgEl("text", { class: "node-num", x: xi(k), y: NUM_Y });
+    const num = svgEl("text", { class: cls("node-num"), x: labelX(k, "", 0, 0), y: NUM_Y });
     num.textContent = pad2(s.n);
     g.appendChild(num);
     if (dates[gi]) {
-      const dt = svgEl("text", { class: "node-date", x: xi(k), y: DATE_Y });
+      const dt = svgEl("text", { class: cls("node-date"), x: labelX(k, fmtDate(dates[gi]), 12, 0), y: DATE_Y });
       dt.textContent = fmtDate(dates[gi]);
       g.appendChild(dt);
     }
@@ -411,6 +425,13 @@ function iterationsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, b
   groups.forEach(it => { H = Math.min(H, (it.sesiones[1] - it.sesiones[0]) * STEP / 4); });
   H = Math.max(60, Math.min(H, 120));
 
+  // Un solo viewBox para todas las cintas: lo dicta la iteración más larga (más
+  // 56 de sangría mínima). Compartir ancho y alto de viewBox es lo que hace que
+  // todas rindan a la misma escala aunque el CSS las acote a la columna de
+  // lectura, y que ninguna quede comprimida.
+  const longest = groups.reduce((m, it) => Math.max(m, it.sesiones[1] - it.sesiones[0]), 0);
+  const VB_W = 2 * 56 + Math.max(1, longest) * STEP;
+
   groups.forEach((it, gi) => {
     const [s0, s1] = it.sesiones;
     const local = sessions.filter(s => s.n >= s0 && s.n <= s1);
@@ -424,7 +445,7 @@ function iterationsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, b
 
     // mini-cinta de esta iteración
     const scroll = h("div", { class: "map-scroll" });
-    scroll.appendChild(buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP));
+    scroll.appendChild(buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP, VB_W));
     sec.appendChild(scroll);
 
     // tarjetas de esta iteración
