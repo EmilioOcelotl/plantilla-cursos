@@ -224,8 +224,16 @@ function render(cfg) {
   const sessions = (cfg.sesiones || []).slice().sort((a, b) => a.n - b.n);
   const iteraciones = (cfg.estructura && cfg.estructura.iteraciones) || [];
   const entregas = (cfg.estructura && cfg.estructura.entregas) || [];
+  // El peso (% de la calificación) es opcional. Se resuelve aquí, con todas las
+  // entregas a la vista, para que el nodo de cierre de la cinta pueda escalar con
+  // él: la entrega que más pesa cierra más grueso.
+  const pesoMax = Math.max(0, ...entregas.map(e => Number(e.peso) || 0));
   const entregaDe = {};
-  entregas.forEach(e => { entregaDe[e.sesion] = e.etiqueta; });
+  entregas.forEach(e => {
+    const peso = Number(e.peso) || 0;
+    entregaDe[e.sesion] = { etiqueta: e.etiqueta, peso: peso || null,
+      nodeR: pesoMax ? 7 + 5 * (peso / pesoMax) : 9 };
+  });
   const dates = computeDates(cfg.calendario, sessions.length);
   const tIdx = todayIndex(dates);
   const breaks = computeBreaks(cfg.calendario, sessions, dates);
@@ -233,14 +241,47 @@ function render(cfg) {
   document.title = [cfg.titulo, cfg.edicion].filter(Boolean).join(" · ") || "Curso";
 
   app.appendChild(h("div", { class: "grain", "aria-hidden": "true" }));
-  app.appendChild(masthead(cfg, sessions.length));
+  app.appendChild(masthead(cfg, sessions.length, dates, tIdx));
   app.appendChild(iterationsSection(cfg, sessions, iteraciones, entregaDe, dates, tIdx, breaks));
   app.appendChild(colophon(cfg, entregas, dates));
 
   link();
 }
 
-function masthead(cfg, n) {
+// «¿en qué punto del semestre vamos?» es la pregunta que un curso recibe todo el
+// ciclo. Se responde arriba, con el calendario que ya está calculado; sin fechas
+// no hay nada que decir.
+function progress(dates, tIdx, n) {
+  if (!dates.length) return null;
+  const el = h("div", { class: "progress" });
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const first = new Date(dates[0]); first.setHours(0, 0, 0, 0);
+
+  let done, line;
+  if (tIdx < 0) {                                   // el curso ya terminó
+    done = n;
+    line = `<strong>Curso concluido</strong> · ${n} de ${n} sesiones`;
+  } else if (today < first) {                        // aún no empieza
+    done = 0;
+    line = `<strong>Comienza el ${fmtDate(dates[0])}</strong> · ${n} sesiones`;
+  } else {
+    done = tIdx;                                     // sesiones ya cursadas
+    const falta = n - tIdx;
+    const next = new Date(dates[tIdx]); next.setHours(0, 0, 0, 0);
+    // todayIndex apunta a la sesión de hoy o a la próxima: nombrar cuál de las dos
+    // evita leer «sesión 12» como una sesión que ya ocurrió
+    const cuando = next.getTime() === today.getTime() ? "Hoy" : `Próxima el ${fmtDate(dates[tIdx])}`;
+    line = `<strong>${cuando} · sesión ${pad2(tIdx + 1)} de ${n}</strong> · `
+      + (falta === 1 ? "es la última" : `${falta} por cursar`);
+  }
+  el.appendChild(h("p", { class: "progress-line" }, line));
+  const bar = h("div", { class: "progress-bar", "aria-hidden": "true" });
+  bar.appendChild(h("span", { style: `width: ${(done / n * 100).toFixed(1)}%` }));
+  el.appendChild(bar);
+  return el;
+}
+
+function masthead(cfg, n, dates, tIdx) {
   const el = h("header", { class: "masthead" });
   const eyebrow = [cfg.programa, cfg.edicion].filter(Boolean).join(" · ") || cfg.universidad || "";
   el.appendChild(h("p", { class: "eyebrow" }, esc(eyebrow)));
@@ -255,6 +296,8 @@ function masthead(cfg, n) {
   if (cfg.grupos && cfg.grupos.length) bits.push(cfg.grupos.join(" · "));
   bits.forEach(b => meta.appendChild(h("li", null, esc(b))));
   el.appendChild(meta);
+  const prog = progress(dates, tIdx, n);
+  if (prog) el.appendChild(prog);
   return el;
 }
 
@@ -344,6 +387,15 @@ function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP,
       role: "button", "aria-label": `Sesión ${s.n}: ${s.titulo || ""}${dates[gi] ? " — " + FMT_LONG.format(dates[gi]) : ""}` });
 
     const anchor = edgeAnchor(k), cls = extra => extra + (anchor ? " " + anchor : "");
+    const nodeR = isDeliver ? entregaDe[s.n].nodeR : (isToday ? 7 : 6);
+
+    // El foco se dibuja como anillo concéntrico al nodo. Un outline sobre el
+    // <g> abarcaría también el número y la fecha —que cuelgan muy por debajo
+    // de la espina— y saldría una caja alta y flaca ajena al diagrama.
+    // Radio constante y no relativo a nodeR: el indicador de foco mide siempre
+    // lo mismo, y enfocar activa además .is-active (que lleva el nodo a r:8),
+    // así que hace falta holgura para que el anillo no lo roce.
+    g.appendChild(svgEl("circle", { class: "focus-ring", cx: xi(k), cy: CY, r: 13 }));
 
     if (isToday && !isDeliver) {
       svg.appendChild(svgEl("line", { class: "today-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
@@ -351,14 +403,15 @@ function buildIterRibbon(local, idxByN, entregaDe, dates, tIdx, breaks, H, STEP,
       svg.appendChild(lab);
     }
     if (isDeliver) {
+      const ent = entregaDe[s.n];
       svg.appendChild(svgEl("line", { class: "deliver-stem", x1: xi(k), y1: LABEL_Y + 6, x2: xi(k), y2: CY }));
-      const etiqueta = String(entregaDe[s.n]).toUpperCase();
+      const etiqueta = String(ent.etiqueta).toUpperCase() + (ent.peso ? ` · ${ent.peso}%` : "");
       const lab = svgEl("text", { class: cls("deliver-label"), x: labelX(k, etiqueta, 13, 0.18), y: LABEL_Y });
       lab.textContent = etiqueta;
       svg.appendChild(lab);
-      g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(k), cy: CY, r: 9 }));
+      g.appendChild(svgEl("circle", { class: "node deliver", cx: xi(k), cy: CY, r: nodeR }));
     } else {
-      g.appendChild(svgEl("circle", { class: "node", cx: xi(k), cy: CY, r: isToday ? 7 : 6 }));
+      g.appendChild(svgEl("circle", { class: "node", cx: xi(k), cy: CY, r: nodeR }));
     }
 
     const num = svgEl("text", { class: cls("node-num"), x: labelX(k, "", 0, 0), y: NUM_Y });
@@ -471,12 +524,13 @@ function makeCard(s, entrega, date, isToday) {
   card.dataset.n = s.n;
   const dateStr = date ? fmtDate(date) : "";
   const topRight = entrega
-    ? `<span class="badge">${esc(entrega)}</span>`
+    ? `<span class="badge">${esc(entrega.etiqueta)}</span>`
     : `<span>${dateStr || "Sesión"}${isToday ? ' · <span class="hoy">hoy</span>' : ""}</span>`;
   const numLine = entrega && dateStr ? `S${pad2(s.n)} · ${dateStr}` : `S${pad2(s.n)}`;
   card.innerHTML = `
     <div class="card-top"><span class="card-num">${numLine}</span>${topRight}</div>
     <h3>${esc(s.titulo)}</h3>
+    ${entrega && entrega.peso ? `<p class="peso"><strong>${entrega.peso}%</strong> de la calificación</p>` : ""}
     ${s.desc ? `<p>${esc(s.desc)}</p>` : ""}
     ${s.tool && !entrega ? `<span class="tool">${esc(s.tool)}</span>` : ""}`;
   return card;
@@ -486,6 +540,9 @@ function makeCard(s, entrega, date, isToday) {
 
 function colophon(cfg, entregas, dates) {
   const foot = h("footer", { class: "colophon" });
+  // rejilla interna: el colofón cierra en la misma columna que las tarjetas
+  const grid = h("div", { class: "colophon-grid" });
+  foot.appendChild(grid);
   const sByN = {};
   (cfg.sesiones || []).slice().sort((a, b) => a.n - b.n).forEach((s, i) => { sByN[s.n] = dates[i]; });
 
@@ -493,23 +550,31 @@ function colophon(cfg, entregas, dates) {
     const col = h("div", { class: "col" });
     col.appendChild(h("h2", null, "Entregas"));
     entregas.forEach(e => {
-      const dt = sByN[e.sesion];
-      col.appendChild(h("p", null, `<strong>${esc(e.etiqueta)}</strong> — S${pad2(e.sesion)}${dt ? " · " + fmtDate(dt) : ""}`));
+      const dt = sByN[e.sesion], peso = Number(e.peso) || 0;
+      col.appendChild(h("p", null, `<strong>${esc(e.etiqueta)}</strong> — S${pad2(e.sesion)}`
+        + (dt ? " · " + fmtDate(dt) : "") + (peso ? ` · <strong>${peso}%</strong>` : "")));
     });
-    foot.appendChild(col);
+    // la suma es el control que el docente necesita ver antes de publicar
+    const suma = entregas.reduce((t, e) => t + (Number(e.peso) || 0), 0);
+    if (suma) col.appendChild(h("p", { class: "fine" },
+      suma === 100 ? "Suma 100% de la calificación." : `Los pesos suman ${suma}%.`));
+    grid.appendChild(col);
   }
   (cfg.colofon || []).forEach(c => {
     const col = h("div", { class: "col" });
     col.appendChild(h("h2", null, esc(c.titulo)));
     col.appendChild(h("p", null, esc(c.texto)));
-    foot.appendChild(col);
+    grid.appendChild(col);
   });
   if (cfg.grupos && cfg.grupos.length) {
     const col = h("div", { class: "col" });
     col.appendChild(h("h2", null, "Grupos"));
     col.appendChild(h("p", null, esc(cfg.grupos.join(" · ")) + (cfg.calendario ? " — mismo calendario." : "")));
-    foot.appendChild(col);
+    grid.appendChild(col);
   }
+  // sólo en papel: de dónde salió la hoja que el alumno tiene en la mano
+  grid.appendChild(h("div", { class: "col print-only" }, `<h2>Programa en línea</h2>
+    <p>${esc(location.href.split("?")[0])}</p>`));
   return foot;
 }
 

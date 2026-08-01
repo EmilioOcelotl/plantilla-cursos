@@ -31,9 +31,11 @@ estructura:
   iteraciones:
     - {nombre: "Ensayo del método", sesiones: [1, 8],  nota: "Nota opcional."}
     - {nombre: "Proyecto iterado",  sesiones: [9, 16], nota: "Nota opcional."}
-  entregas:
-    - {sesion: 8,  etiqueta: "Parcial"}
-    - {sesion: 16, etiqueta: "Final"}
+  entregas:                          # peso: % de la calificación (opcional)
+    - {sesion: 8,  etiqueta: "Parcial", peso: 40}
+    - {sesion: 16, etiqueta: "Final",   peso: 60}
+  # Con 'peso', el % aparece en la cinta, en la tarjeta de la entrega y en el
+  # colofón —que además te dice cuánto suman—. Sin 'peso' nada de eso se dibuja.
 
 # 4 · SESIONES — una por línea. El número de sesiones define la duración.
 sesiones:

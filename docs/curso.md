@@ -22,8 +22,8 @@ estructura:
     - {nombre: "Primera parte", sesiones: [1, 8],  nota: "Apertura, exploración y primer cierre."}
     - {nombre: "Segunda parte",  sesiones: [9, 16], nota: "Profundización, ajuste y culminación."}
   entregas:
-    - {sesion: 8,  etiqueta: "Entrega intermedia"}
-    - {sesion: 16, etiqueta: "Entrega final"}
+    - {sesion: 8,  etiqueta: "Entrega intermedia", peso: 40}
+    - {sesion: 16, etiqueta: "Entrega final",      peso: 60}
 
 sesiones:
   - {n: 1,  titulo: "Arranque y encuadre",        tool: "Presentación",          desc: "Presentación del curso, del método y de los participantes. Acuerdos iniciales."}

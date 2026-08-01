@@ -79,6 +79,20 @@ body {
   font-size: 0.8rem;
   letter-spacing: 0.04em;
 }
+/* avance del semestre: responde «¿dónde vamos?» sin bajar a la cinta. La barra
+   toma la medida de la columna de lectura, como todo lo demás. */
+.progress { margin: 2.2rem 0 0; max-width: var(--readw); }
+.progress-line {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+  margin: 0 0 0.6rem;
+}
+.progress-line strong { color: var(--ink); font-weight: 600; }
+.progress-bar { height: 3px; background: var(--line); }
+.progress-bar span { display: block; height: 100%; background: var(--signal); }
+
 .meta li { position: relative; padding-left: 1.1rem; }
 .meta li::before {
   content: "";
@@ -153,6 +167,14 @@ body {
 .session-node { cursor: pointer; }
 .session-node.is-active .node { fill: var(--signal); stroke: var(--signal); r: 8; }
 .session-node.is-active .node-num { fill: var(--ink); font-weight: 600; }
+
+/* foco: anillo concéntrico, no la caja del navegador. El outline genérico de
+   más abajo envolvería todo el <g> —círculo, número y fecha— y daría un
+   rectángulo alto y flaco. El anillo vive fuera del nodo, así que compone con
+   los otros dos estados: se puede estar enfocado y ser hoy a la vez. */
+.session-node:focus-visible { outline: none; }
+.focus-ring { fill: none; stroke: none; pointer-events: none; }
+.session-node:focus-visible .focus-ring { stroke: var(--signal); stroke-width: 2; }
 
 @media (prefers-reduced-motion: no-preference) {
   .diamond.animate {
@@ -257,6 +279,16 @@ body {
   padding: 0.25rem 0.6rem;
 }
 .card.deliverable h3 { font-size: 1.5rem; }
+/* la ponderación es el dato que más se busca en un programa: se dice en la
+   tarjeta de la entrega, no sólo en el colofón */
+.card.deliverable .peso {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0;
+}
+.card.deliverable .peso strong { font-size: 1.15rem; font-weight: 600; }
 .card.deliverable.is-active { background: #000; }
 .card.deliverable.is-today { box-shadow: inset 0 0 0 2px var(--signal); }
 
@@ -282,14 +314,20 @@ body {
 }
 
 /* ---------- colophon ---------- */
+/* el pie se alinea con el cuerpo: la regla superior y las columnas cierran en la
+   columna de lectura, no a lo ancho de la página */
 .colophon {
   max-width: var(--maxw);
   margin: 0 auto;
-  padding: clamp(2.5rem, 6vw, 4rem) var(--pad) clamp(3.5rem, 8vw, 6rem);
+  padding: 0 var(--pad) clamp(3.5rem, 8vw, 6rem);
+}
+.colophon-grid {
+  max-width: var(--readw);
+  padding-top: clamp(2.5rem, 6vw, 4rem);
   border-top: 1px solid var(--ink);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 2rem 3rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 2.2rem 2.5rem;
 }
 .colophon h2 {
   font-family: var(--mono);
@@ -316,3 +354,56 @@ body {
 /* ---------- responsive ---------- */
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; }
+
+/* ---------- papel ----------
+   El programa se entrega impreso o en PDF: aquí el sitio se vuelve documento.
+   Tinta mínima (sin retícula, sin gradientes, sin tarjetas en negro), una sola
+   columna a lo ancho de la caja y nada partido a media tarjeta. */
+.print-only { display: none; }
+
+@media print {
+  :root {
+    --paper: #fff;
+    --paper-2: #fff;
+    --ink: #000;
+    --ink-2: #333;
+    --line: #999;
+    --signal: #000;
+  }
+  @page { margin: 18mm 16mm; }
+
+  body { font-size: 10.5pt; line-height: 1.45; }
+  .grain { display: none; }
+  .print-only { display: block; }
+
+  /* la caja de la página manda: nada se centra ni se limita a la medida de
+     pantalla, y la cinta se encoge en vez de desbordar la hoja */
+  .masthead, #iterations, .colophon { max-width: none; padding-left: 0; padding-right: 0; }
+  .cards, .break-band, .colophon-grid, .progress, .ribbon { max-width: none; }
+  .ribbon { min-width: 0 !important; width: 100%; }
+  .map-scroll { overflow: visible; }
+
+  .title { font-size: 24pt; }
+  .lede { font-size: 11pt; }                      /* conserva su medida legible */
+  /* en una caja de 180mm, cinco columnas serían ilegibles */
+  .colophon-grid { grid-template-columns: repeat(3, 1fr); }
+  .diamond { fill: none; stroke: #000; animation: none; opacity: 1; transform: none; }
+  .node { fill: #fff; }
+  .node.deliver { fill: #000; }
+
+  /* la entrega deja de ser un bloque de tinta y pasa a ser un marco */
+  .card.deliverable { background: #fff; color: #000; border: 1.5pt solid #000; }
+  .card.deliverable .card-top,
+  .card.deliverable .card-num,
+  .card.deliverable p,
+  .card.deliverable .tool { color: #000; }
+  .card.deliverable .badge { background: #fff; color: #000; border: 0.5pt solid #000; }
+  .card.is-today, .card.deliverable.is-today { box-shadow: none; outline: 1.5pt solid #000; }
+
+  /* cortes de página: la unidad mínima es la tarjeta, y una iteración no se
+     separa de su cinta */
+  .card, .break-band, .col, .iteration-head { break-inside: avoid; }
+  .iteration-head, .map-scroll { break-after: avoid; }
+  .colophon-grid { break-inside: avoid; }
+  a { color: inherit; text-decoration: none; }
+}

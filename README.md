@@ -33,7 +33,12 @@ Así, mejorar el motor mejora todos los cursos a la vez.
    ```
 
 4. Llena `curso.md`. Usa [`plantilla.md`](plantilla.md) como guía de campos.
-5. Activa **GitHub Pages** en el repo del curso (rama `main`, carpeta raíz).
+5. Crea un archivo vacío llamado **`.nojekyll`** junto al `index.html`. Sin él,
+   GitHub Pages pasa el sitio por Jekyll, que **convierte a HTML cualquier `.md`
+   con frontmatter**: tu `curso.md` deja de existir como tal y el motor recibe
+   un 404. Es el único paso que no se nota en local, porque un servidor
+   estático sirve el `.md` tal cual.
+6. Activa **GitHub Pages** en el repo del curso (rama `main`, carpeta raíz).
 
 Un semestre nuevo del mismo curso = cambias las 4 líneas del `calendario` y
 listo; todas las fechas se recalculan.
@@ -55,8 +60,14 @@ Lo esencial:
 - **Duración**: sale sola del número de `sesiones` (normalmente 16).
 - **Forma**: sale de `estructura.iteraciones` + `estructura.entregas`.
 - **Fechas**: `calendario` da `inicio`, `dias`, `festivos` y `descansos`; el
-  motor asigna la fecha real a cada sesión saltando festivos y vacaciones, y
-  marca la sesión de **hoy**.
+  motor asigna la fecha real a cada sesión saltando festivos y vacaciones,
+  marca la sesión de **hoy** y calcula el avance del semestre en la portada.
+- **Ponderación**: `peso` en cada entrega (opcional) publica el % en la cinta,
+  en la tarjeta de la entrega y en el colofón, que además indica cuánto suman.
+
+El sitio también está pensado para el papel: `Ctrl/Cmd + P` da el programa como
+documento en blanco y negro, sin retícula ni tarjetas en negro, con las
+tarjetas sin partirse entre páginas y la URL del sitio en el pie.
 
 ## Versiones del motor
 
